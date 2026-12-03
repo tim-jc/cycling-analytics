@@ -183,7 +183,7 @@ add_dashboard_dark_basemap <- function(map) {
         utils::URLencode(maptiler_key, reserved = TRUE)
       ),
       attribution = paste(
-        '<a href="https://www.maptiler.com/"><img src="https://api.maptiler.com/resources/logo.svg" alt="MapTiler" width="62"></a>',
+        '<a href="https://www.maptiler.com/" class="analytics-maptiler-logo" aria-label="MapTiler"></a>',
         '&copy; <a href="https://www.maptiler.com/copyright/">MapTiler</a>',
         '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap contributors</a>'
       )
@@ -197,7 +197,30 @@ add_dashboard_dark_basemap <- function(map) {
       )
     )
   }
-  leaflet::addTiles(map, tiles$url, attribution = tiles$attribution)
+  map <- leaflet::addTiles(map, tiles$url, attribution = tiles$attribution)
+  if (!nzchar(maptiler_key)) return(map)
+
+  # Leaflet can rebuild attribution markup as layers change. Observe only
+  # the controls, not the tile pane, and never serialize an image tag.
+  htmlwidgets::onRender(map, "
+    function(el) {
+      var controls = el.querySelector('.leaflet-control-container');
+      if (el.analyticsMapTilerObserver) el.analyticsMapTilerObserver.disconnect();
+      if (!controls) return;
+      function addLogo() {
+        var link = controls.querySelector('.leaflet-control-attribution .analytics-maptiler-logo');
+        if (!link || link.querySelector('img')) return;
+        var logo = el.ownerDocument.createElement('img');
+        logo.src = 'https://api.maptiler.com/resources/logo.svg';
+        logo.alt = 'MapTiler';
+        logo.width = 62;
+        link.appendChild(logo);
+      }
+      addLogo();
+      el.analyticsMapTilerObserver = new MutationObserver(addLogo);
+      el.analyticsMapTilerObserver.observe(controls, {childList: true, subtree: true});
+    }
+  ")
 }
 
 # Activity-grain input for summaries and statistics. Stream availability must

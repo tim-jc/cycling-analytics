@@ -100,20 +100,41 @@ preserved. All 157 regression tests and the local smoke check passed;
 `renv.lock` is unchanged. Production delivery and visual acceptance are
 confirmed in the [runtime contract](runtime-contract.md#slice-2k-production-acceptance).
 
+## MapTiler attribution — locally accepted, production acceptance pending
+
+The PCRE warning in rmarkdown 2.29's HTML image postprocessor first appeared
+in the retained production logs on 26 November 2026 at 09:25:13 UTC, at the
+initial Slice 2J MapTiler refresh. The classified successful renders comprised
+214 unaffected and 16 affected; all 16 passed artefact validation. No
+functional image-processing or publication defect was observed.
+
+The offline production-runtime experiment (rmarkdown 2.29 / PCRE 10.42)
+isolated six serialized MapTiler logo tags: masking only those tags at
+identical byte length eliminated the warning. The unmodified 25,239,007-byte
+control warned once; the 25,238,833-byte empty-anchor candidate did not warn.
+Both returned zero callbacks. Document size alone did not explain the warning;
+the precise regex failure mechanism remains unverified.
+
+The accepted local implementation creates the official logo in the browser
+and restores it after Leaflet rebuilds attribution, without duplicates. It
+preserves the logo asset, link, accessible label, text credits, CARTO fallback
+and genuine HTML image processing. Dependencies and `renv.lock` are unchanged.
+
+Verification: 157/157 regression tests, local smoke check, static artefact
+validation, genuine local image rewriting, and DOM lifecycle checks passed.
+The pinned local matcher processed a 21,021,071-byte synthetic input containing
+the implemented widget payloads with zero match-limit warnings and zero image
+callbacks. The owner independently confirmed the production-runtime candidate
+gate and accepted the local implementation in desktop Safari and on a physical
+iPhone in Safari on 3 December 2026.
+
+Release requires separate authorisation. After deployment, check the first
+normal refresh for the warning and verify attribution on both production
+hostnames. The issue is not yet verified as resolved in production.
+
 ## Deferred work
 
 - Investigate the recurring nested macOS renv library directory.
-- **PCRE match-limit warning — deferred unless it recurs (26 November 2026):**
-  The confirmed source is rmarkdown 2.29's HTML image-processing postprocessor.
-  A failed match can skip local image-path rewrites, but no dashboard
-  functionality or publication defect was observed. The exact trigger remains
-  unverified; no evidence establishes MapTiler as the cause. The bounded
-  diagnostic render was inconclusive because database connectivity failed
-  before final HTML processing. The owner accepted no remediation at present.
-  If the warning recurs, record the render stage, versions, basemap mode and
-  artefact size without recording HTML, URLs, credentials or activity data.
-  Seek owner approval for further bounded diagnostics and confirm read-only
-  database connectivity before attempting another diagnostic render.
 
 - Retire Coastal Ride Explorer in a separate bounded cleanup task. Activity
   Inspector is accepted as its functional replacement for boundary discovery,

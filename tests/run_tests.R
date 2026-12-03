@@ -119,6 +119,8 @@ run_test("non-self-contained render preserves its dependency tree", {
   render_dir <- file.path(fixture_root, "render")
   dir.create(staging_dir)
   dir.create(render_dir)
+  image_file <- file.path(staging_dir, "local-image.svg")
+  writeLines('<svg xmlns="http://www.w3.org/2000/svg" width="2" height="2"/>', image_file)
   writeLines(
     c(
       "---",
@@ -127,6 +129,8 @@ run_test("non-self-contained render preserves its dependency tree", {
       "  html_document:",
       "    self_contained: false",
       "---",
+      "",
+      sprintf('<img src="%s" alt="Local image fixture">', image_file),
       "",
       "```{r, echo=FALSE}",
       "plotly::plot_ly(x = 1:2, y = 1:2)",
@@ -143,6 +147,11 @@ run_test("non-self-contained render preserves its dependency tree", {
     quiet = TRUE
   )
   validation <- validate_static_site(staging_dir)
+  document <- xml2::read_html(file.path(staging_dir, "index.html"))
+  image_src <- xml2::xml_attr(
+    xml2::xml_find_first(document, '//img[@alt="Local image fixture"]'), "src"
+  )
+  expect_equal(image_src, "local-image.svg")
 
   expect_true(file.exists(file.path(staging_dir, "index.html")))
   expect_true(dir.exists(file.path(staging_dir, "index_files")))
@@ -1059,7 +1068,8 @@ run_test("published effort and cumulative maps use approved dark presentation", 
     trial_tiles[[1]],
     "https://api.maptiler.com/maps/streets-v4-dark/256/{z}/{x}/{y}.png?key=test%2Bkey"
   )
-  expect_true(grepl("resources/logo.svg", trial_tiles[[4]]$attribution, fixed = TRUE))
+  expect_true(grepl('href="https://www.maptiler.com/" class="analytics-maptiler-logo" aria-label="MapTiler"', trial_tiles[[4]]$attribution, fixed = TRUE))
+  expect_true(!grepl("<img", trial_tiles[[4]]$attribution, fixed = TRUE))
   expect_true(grepl("openstreetmap.org/copyright", trial_tiles[[4]]$attribution, fixed = TRUE))
   expect_equal(trial_map$x$calls[-1], effort_map$x$calls[-1])
   expect_equal(trial_map$x$limits, effort_map$x$limits)
@@ -3246,13 +3256,17 @@ run_test("every dashboard dark map changes only its tile URL and attribution", {
     expect_true(grepl("streets-v4-dark", after$x$calls[[1]]$args[[1]], fixed = TRUE))
     attribution <- after$x$calls[[1]]$args[[4]]$attribution
     expect_true(all(vapply(
-      c("resources/logo.svg", "maptiler.com/copyright/", "openstreetmap.org/copyright"),
+      c("analytics-maptiler-logo", "maptiler.com/copyright/", "openstreetmap.org/copyright"),
       function(link) grepl(link, attribution, fixed = TRUE),
       logical(1)
     )))
     expect_equal(after$x$calls[-1], before$x$calls[-1])
     expect_equal(after$x$limits, before$x$limits)
-    expect_equal(after$jsHooks, before$jsHooks)
+    hooks <- after$jsHooks$render
+    expect_true(grepl("resources/logo.svg", hooks[[1]]$code, fixed = TRUE))
+    expect_true(!grepl("<img", hooks[[1]]$code, fixed = TRUE))
+    expect_true(!grepl("analytics-maptiler-logo", before$x$calls[[1]]$args[[4]]$attribution, fixed = TRUE))
+    expect_equal(hooks[-1], if (is.null(before$jsHooks$render)) list() else before$jsHooks$render)
   }
 })
 
