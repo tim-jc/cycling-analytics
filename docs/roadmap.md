@@ -134,6 +134,23 @@ hostnames. The issue is not yet verified as resolved in production.
 
 ## Deferred work
 
+- **Historical Activity map — temporary publication recovery (12 December 2026):**
+  The 10 December 20:30 UTC and 11 December 02:30 UTC refreshes rendered
+  successfully but failed publication: `index.html` was 26,408,896 bytes,
+  194,496 bytes over the Pages limit. Phase A attributed 82.1% of the current
+  HTML to the historical map. The owner approved suspending that widget
+  rather than prototyping geometry externalisation, which remains deferred.
+  The Map tab and geographic summary cards remain; the historical widget is
+  not generated. Publication recovery has not been independently accepted.
+  Review on or after 1 January 2027: the historical map uses the current
+  calendar year and should begin with less geometry, but verify a fresh
+  artefact and every publishable file before reinstatement. To trial
+  reinstatement, set `historical_activity_map_enabled <- TRUE` in the Map
+  chunk of `dashboards/index.Rmd`; there is no automatic switch. Explorer is
+  expected to assume much of this geographic exploration role longer term.
+  A per-file publication preflight and early size warning remain separate
+  cycling-infrastructure work.
+
 - Investigate the recurring nested macOS renv library directory.
 
 - Retire Coastal Ride Explorer in a separate bounded cleanup task. Activity

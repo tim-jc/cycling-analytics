@@ -158,6 +158,41 @@ run_test("non-self-contained render preserves its dependency tree", {
   expect_true(length(validation$dependency_references) > 0L)
 })
 
+run_test("suspended Historical Activity map renders a notice without loading routes", {
+  source <- readLines("dashboards/index.Rmd", warn = FALSE)
+  start <- which(grepl("^historical_activity_map_enabled <-", source))
+  expect_equal(length(start), 1L)
+  end <- min(which(seq_along(source) > start & source == "```"))
+  fixture <- withr::local_tempdir()
+  input <- file.path(fixture, "fixture.Rmd")
+  site <- file.path(fixture, "site")
+  dir.create(site)
+  writeLines(c(
+    "---", 'title: "Map suspension fixture"', "output:",
+    "  flexdashboard::flex_dashboard:", "    self_contained: false",
+    "---", "", "Summary", "=======", "", "### Other analytics", "",
+    "```{r}", "plotly::plot_ly(x = 1:2, y = 1:2)", "```",
+    "", "Map", "===", "", "### Historical Activity", "", "```{r}",
+    source[start:(end - 1L)], "```"
+  ), input)
+  env <- new.env(parent = globalenv())
+  env$draw_map <- function(...) stop("Historical map should not render")
+  render_dashboard_site(input, site, fixture, env, quiet = TRUE)
+  validate_static_site(site)
+  html <- paste(readLines(file.path(site, "index.html"), warn = FALSE), collapse = "\n")
+  expect_true(grepl(
+    "The historical activity map is temporarily unavailable. All other cycling analytics remain available.",
+    html, fixed = TRUE
+  ))
+  expect_true(!grepl("addPolylines", html, fixed = TRUE))
+  expect_true(!grepl("leaflet-binding", html, fixed = TRUE))
+  expect_true(grepl("plotly-binding", html, fixed = TRUE))
+  sizes <- file.size(list.files(site, recursive = TRUE, full.names = TRUE))
+  expect_true(all(sizes < 25 * 1024^2))
+  cat(sprintf("Map suspension fixture: index.html=%d bytes; largest file=%d bytes; files=%d\n",
+              file.size(file.path(site, "index.html")), max(sizes), length(sizes)))
+})
+
 run_test("incomplete static-site dependencies are rejected", {
   site_dir <- withr::local_tempdir()
   writeLines(

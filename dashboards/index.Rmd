@@ -456,7 +456,16 @@ Row
 ### `r str_glue("{year(Sys.Date())} tracks")`
 
 ```{r}
-draw_map(ytd_streams)
+# Review after the calendar-year rollover; re-enable only after a size check.
+historical_activity_map_enabled <- FALSE
+if (historical_activity_map_enabled) {
+  draw_map(ytd_streams)
+} else {
+  htmltools::div(
+    class = "latest-ride-notice",
+    "The historical activity map is temporarily unavailable. All other cycling analytics remain available."
+  )
+}
 ```
 
 tbr
