@@ -337,6 +337,36 @@ prepare_coaching_effort_presentation <- function(selected_efforts) {
     )
 }
 
+interval_hr <- function(streams, start, end) {
+  empty <- list(start_hr = NULL, end_hr = NULL, max_hr = NULL, hr_change = NULL)
+  if (!"heartrate_bpm" %in% names(streams)) return(empty)
+  samples <- lap_stream_slice(streams, start, end)
+  valid <- is.finite(samples$heartrate_bpm) & samples$heartrate_bpm > 0
+  time <- samples$time_seconds[valid]
+  hr <- samples$heartrate_bpm[valid]
+  if (!length(hr)) return(empty)
+  boundary <- function(in_window) {
+    if (length(unique(time[in_window])) < 3L) return(NULL)
+    stats::median(hr[in_window])
+  }
+  first <- boundary(time < start + 5)
+  last <- boundary(time >= end - 5)
+  list(start_hr = first, end_hr = last, max_hr = max(hr),
+       hr_change = if (!is.null(first) && !is.null(last)) last - first)
+}
+
+add_interval_hr <- function(intervals, streams) {
+  if (!nrow(intervals)) return(intervals)
+  metrics <- purrr::map(seq_len(nrow(intervals)), function(i) {
+    interval_hr(streams, intervals$start_time_seconds[i], intervals$end_time_seconds[i])
+  })
+  # Numeric table columns represent unavailable scalar NULLs as NA.
+  for (field in names(metrics[[1]])) {
+    intervals[[field]] <- vapply(metrics, function(m) m[[field]] %||% NA_real_, numeric(1))
+  }
+  intervals
+}
+
 summarise_recovery_intervals <- function(lap_model, selected_efforts) {
   if (nrow(selected_efforts) < 2L || nrow(lap_model) == 0L) {
     return(tibble::tibble())
@@ -364,7 +394,16 @@ summarise_recovery_intervals <- function(lap_model, selected_efforts) {
       )
     } else NA_real_
 
+    recovery_laps <- dplyr::arrange(recovery_laps, .data$lap_index)
+    weights <- recovery_laps$moving_time_seconds
+    hr <- recovery_laps$average_heartrate_bpm
+    valid_hr <- is.finite(hr) & hr > 0 & is.finite(weights) & weights > 0
     tibble::tibble(
+      start_time_seconds = recovery_laps$start_time_seconds[1],
+      end_time_seconds = utils::tail(recovery_laps$end_time_seconds, 1),
+      average_heartrate_bpm = if (any(valid_hr)) {
+        stats::weighted.mean(hr[valid_hr], weights[valid_hr])
+      } else NA_real_,
       recovery_number = index,
       recovery_name = paste0("R", index),
       source_laps = paste(recovery_laps$effort_name, collapse = ", "),

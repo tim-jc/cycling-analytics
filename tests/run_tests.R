@@ -3305,4 +3305,42 @@ run_test("every dashboard dark map changes only its tile URL and attribution", {
   }
 })
 
+run_test("interval HR uses elapsed windows, distinct valid times and signed unrounded changes", {
+  s <- tibble(time_seconds = -1:10, heartrate_bpm = c(250, 101:110, 250))
+  m <- interval_hr(s, 0, 10)
+  expect_equal(m, list(start_hr = 103, end_hr = 108, max_hr = 110, hr_change = 5))
+  irregular <- tibble(time_seconds = c(0, 1.5, 4, 4.9, 5, 7, 9),
+                      heartrate_bpm = c(101, 102, 103, 104, 97, 98, 99))
+  expect_equal(interval_hr(irregular, 0, 10)$hr_change, -4.5)
+  expect_equal(interval_hr(mutate(s, heartrate_bpm = 120), 0, 10)$hr_change, 0)
+  sparse <- tibble(time_seconds = c(0, 0, 1, 2, 3, 5, 7, 9),
+                   heartrate_bpm = c(100, 101, 102, NA, 0, 130, 140, 150))
+  expect_true(is.null(interval_hr(sparse, 0, 10)$start_hr))
+  expect_true(is.null(interval_hr(sparse, 0, 10)$hr_change))
+  expect_true(is.null(interval_hr(filter(s, time_seconds < 5), 0, 10)$end_hr))
+  expect_true(all(vapply(interval_hr(tibble(), 0, 10), is.null, logical(1))))
+  expect_true(all(vapply(interval_hr(mutate(s, heartrate_bpm = NA_real_), 0, 10),
+                         is.null, logical(1))))
+})
+
+run_test("work and recovery HR presentation uses the same rounded values as detail", {
+  laps <- coaching_lap_fixture(c(1.4, 0.6, 1.3), duration = 10) |>
+    mutate(start_time_seconds = c(0, 10, 20), end_time_seconds = c(10, 20, 30))
+  streams <- tibble(time_seconds = 0:29, heartrate_bpm = 101:130)
+  work <- prepare_coaching_effort_presentation(laps[c(1, 3), ]) |>
+    add_interval_hr(streams)
+  summary <- format_coaching_effort_summary_table(work)
+  detail <- format_interval_hr(work[1, ])
+  expect_equal(summary[1, names(detail)], detail)
+  expect_equal(detail$Change, "+5")
+  expect_equal(format_interval_hr(mutate(work, hr_change = c(-4.5, 0)))$Change,
+               c("-4", "0"))
+  recovery <- summarise_recovery_intervals(laps, work) |> add_interval_hr(streams)
+  table <- format_recovery_summary_table(recovery)
+  expect_equal(table$Start, "113")
+  expect_equal(table$End, "118")
+  expect_true(!"Max" %in% names(table))
+  expect_equal(format_interval_hr(add_interval_hr(work, tibble()))$Change, c("-", "-"))
+})
+
 cat(sprintf("\n%d tests passed.\n", tests_run))

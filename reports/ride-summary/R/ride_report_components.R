@@ -277,6 +277,22 @@ format_lap_summary_table <- function(lap_model) {
     )
 }
 
+format_interval_hr <- function(intervals, include_max = TRUE) {
+  bpm <- function(x) purrr::map_chr(x, format_metric)
+  values <- tibble::tibble(
+    `Avg HR` = bpm(intervals$average_heartrate_bpm),
+    Start = bpm(intervals$start_hr),
+    End = bpm(intervals$end_hr)
+  )
+  if (include_max) values$Max <- bpm(intervals$max_hr)
+  values$Change <- purrr::map_chr(intervals$hr_change, function(x) {
+    if (!is.finite(x)) return("-")
+    rounded <- round(x)
+    paste0(if (rounded > 0) "+" else "", format_metric(rounded))
+  })
+  values
+}
+
 format_coaching_effort_summary_table <- function(selected_efforts) {
   if (nrow(selected_efforts) == 0L) return(tibble::tibble())
 
@@ -304,7 +320,8 @@ format_coaching_effort_summary_table <- function(selected_efforts) {
         format_metric,
         suffix = " m/h"
       )
-    )
+    ) |>
+    dplyr::bind_cols(format_interval_hr(selected_efforts))
 }
 
 format_recovery_summary_table <- function(recovery_intervals) {
@@ -319,7 +336,8 @@ format_recovery_summary_table <- function(recovery_intervals) {
         format_metric,
         suffix = " W"
       )
-    )
+    ) |>
+    dplyr::bind_cols(format_interval_hr(recovery_intervals, include_max = FALSE))
 }
 
 plot_coaching_effort_metric <- function(
@@ -446,10 +464,6 @@ render_coaching_effort_page <- function(effort, streams) {
       effort_summary$normalized_power_watts,
       " W"
     ),
-    `Average HR` = format_metric(
-      effort_summary$average_heartrate_bpm,
-      " bpm"
-    ),
     `Average cadence` = format_metric(
       effort_summary$average_cadence_rpm,
       " rpm"
@@ -461,6 +475,8 @@ render_coaching_effort_page <- function(effort, streams) {
     ),
     VAM = format_metric(effort_summary$vam_metres_per_hour, " m/h")
   ), pairs_per_row = 3L)
+  cat("\n\n**Heart rate (bpm)**\n\n")
+  print(compact_table(format_interval_hr(effort_summary)))
   cat("\n\n")
 
   if (length(effort_plots) == 0L) {

@@ -58,11 +58,12 @@ coach_observations <- params$coach_observations %||%
   Sys.getenv("RIDE_REPORT_COACH_OBSERVATIONS", unset = "")
 lap_model <- prepare_lap_presentation_model(laps, streams, activity)
 selected_efforts <- select_coaching_efforts(lap_model) |>
-  prepare_coaching_effort_presentation()
+  prepare_coaching_effort_presentation() |>
+  add_interval_hr(streams)
 recovery_intervals <- summarise_recovery_intervals(
   lap_model,
   selected_efforts
-)
+) |> add_interval_hr(streams)
 zone_data <- build_power_zones(streams, ftp_watts)
 ```
 
@@ -186,7 +187,7 @@ if (nrow(selected_efforts) == 0L) {
 ```{r}
 #| results: asis
 if (nrow(selected_efforts) > 0L) {
-  cat("## Interval summary\n\n")
+  cat("## Interval summary\n\nHeart rate (bpm): average, start, end, maximum and change.\n\n")
   print(compact_table(format_coaching_effort_summary_table(selected_efforts)))
 
   recovery_table <- format_recovery_summary_table(recovery_intervals)
@@ -467,6 +468,14 @@ fuelling products do not yet exist.
 
 - Activity summaries and streams: `cycling_platform_silver`.
 - Lap summaries and effort boundaries: `cycling_platform_silver.activity_laps`.
+- HR (bpm): work averages use lap summaries; recovery averages weight valid
+  lap averages by moving time. Recovery boundaries span the first to last
+  intervening lap. Report-only start and end HR use the median of positive,
+  finite full-resolution Silver readings in the first and last five elapsed
+  seconds, including the start and excluding the end. Each window needs at
+  least three distinct valid timestamps. Work maximum uses all valid readings
+  in the interval. Change is end minus start before rounding. Missing values
+  are shown as a dash; no interpolation or extension beyond boundaries.
 - Best-power windows: `cycling_platform_gold.activity_best_efforts`.
 - Gold effort windows whose elapsed span exceeds their requested duration are
   excluded. The platform must provide the next valid continuous window before
