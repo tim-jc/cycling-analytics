@@ -3332,15 +3332,16 @@ run_test("work and recovery HR presentation uses the same rounded values as deta
   summary <- format_coaching_effort_summary_table(work)
   detail <- format_interval_hr(work[1, ])
   expect_equal(summary[1, names(detail)], detail)
-  expect_equal(detail$Change, "+5")
-  expect_equal(format_interval_hr(mutate(work, hr_change = c(-4.5, 0)))$Change,
+  expect_equal(names(detail), c("Mean HR", "Start HR", "End HR", "Max", "HR Change"))
+  expect_equal(detail$`HR Change`, "+5")
+  expect_equal(format_interval_hr(mutate(work, hr_change = c(-4.5, 0)))$`HR Change`,
                c("-4", "0"))
   recovery <- summarise_recovery_intervals(laps, work) |> add_interval_hr(streams)
   table <- format_recovery_summary_table(recovery)
-  expect_equal(table$Start, "113")
-  expect_equal(table$End, "118")
+  expect_equal(table$`Start HR`, "113")
+  expect_equal(table$`End HR`, "118")
   expect_true(!"Max" %in% names(table))
-  expect_equal(format_interval_hr(add_interval_hr(work, tibble()))$Change, c("-", "-"))
+  expect_equal(format_interval_hr(add_interval_hr(work, tibble()))$`HR Change`, c("-", "-"))
 })
 
 cat(sprintf("\n%d tests passed.\n", tests_run))

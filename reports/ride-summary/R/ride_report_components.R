@@ -243,7 +243,7 @@ format_lap_summary_table <- function(lap_model) {
         digits = 1
       ),
       Time = purrr::map_chr(.data$moving_time_seconds, format_duration),
-      `Avg power` = purrr::map_chr(
+      `Mean power` = purrr::map_chr(
         .data$average_power_watts,
         format_metric,
         suffix = " W"
@@ -253,7 +253,7 @@ format_lap_summary_table <- function(lap_model) {
         format_metric,
         suffix = " W"
       ),
-      `Avg HR` = purrr::map_chr(
+      `Mean HR` = purrr::map_chr(
         .data$average_heartrate_bpm,
         format_metric,
         suffix = " bpm"
@@ -280,12 +280,12 @@ format_lap_summary_table <- function(lap_model) {
 format_interval_hr <- function(intervals, include_max = TRUE) {
   bpm <- function(x) purrr::map_chr(x, format_metric)
   values <- tibble::tibble(
-    `Avg HR` = bpm(intervals$average_heartrate_bpm),
-    Start = bpm(intervals$start_hr),
-    End = bpm(intervals$end_hr)
+    `Mean HR` = bpm(intervals$average_heartrate_bpm),
+    `Start HR` = bpm(intervals$start_hr),
+    `End HR` = bpm(intervals$end_hr)
   )
   if (include_max) values$Max <- bpm(intervals$max_hr)
-  values$Change <- purrr::map_chr(intervals$hr_change, function(x) {
+  values$`HR Change` <- purrr::map_chr(intervals$hr_change, function(x) {
     if (!is.finite(x)) return("-")
     rounded <- round(x)
     paste0(if (rounded > 0) "+" else "", format_metric(rounded))
@@ -331,7 +331,7 @@ format_recovery_summary_table <- function(recovery_intervals) {
     dplyr::transmute(
       Recovery = .data$recovery_name,
       Duration = purrr::map_chr(.data$moving_time_seconds, format_duration),
-      `Average power` = purrr::map_chr(
+      `Mean power` = purrr::map_chr(
         .data$average_power_watts,
         format_metric,
         suffix = " W"
@@ -456,7 +456,7 @@ render_coaching_effort_page <- function(effort, streams) {
       effort_summary$elevation_gain_metres,
       " m"
     ),
-    `Average power` = format_metric(
+    `Mean power` = format_metric(
       effort_summary$average_power_watts,
       " W"
     ),
@@ -464,11 +464,11 @@ render_coaching_effort_page <- function(effort, streams) {
       effort_summary$normalized_power_watts,
       " W"
     ),
-    `Average cadence` = format_metric(
+    `Mean cadence` = format_metric(
       effort_summary$average_cadence_rpm,
       " rpm"
     ),
-    `Average speed` = format_metric(
+    `Mean speed` = format_metric(
       effort_summary$average_speed_miles_per_hour,
       " mph",
       1

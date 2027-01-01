@@ -98,7 +98,7 @@ summary_cards(list(
   `Moving time` = format_duration(activity$moving_time_seconds[[1]]),
   `Elapsed time` = format_duration(activity$elapsed_time_seconds[[1]]),
   `Elevation gain` = format_metric(activity$elevation_gain_metres[[1]], " m"),
-  `Average speed` = format_metric(
+  `Mean speed` = format_metric(
     activity$average_speed_miles_per_hour[[1]], " mph", 1
   )
 ))
@@ -109,15 +109,15 @@ summary_cards(list(
 ```{r}
 #| results: asis
 summary_cards(list(
-  `Average power` = format_metric(
+  `Mean power` = format_metric(
     activity$average_power_watts[[1]],
     " W"
   ),
   `Maximum power` = format_metric(safe_max(streams$watts), " W"),
   Work = format_metric(activity$energy_kilojoules[[1]], " kJ"),
-  `Average HR` = format_metric(activity$average_heartrate_bpm[[1]], " bpm"),
+  `Mean HR` = format_metric(activity$average_heartrate_bpm[[1]], " bpm"),
   `Maximum HR` = format_metric(safe_max(streams$heartrate_bpm), " bpm"),
-  `Average cadence` = format_metric(
+  `Mean cadence` = format_metric(
     activity$average_cadence_rpm[[1]], " rpm"
   ),
   `Maximum cadence` = format_metric(safe_max(streams$cadence_rpm), " rpm")
@@ -129,7 +129,7 @@ summary_cards(list(
 ```{r}
 #| results: asis
 summary_cards(list(
-  `Average temperature` = format_metric(
+  `Mean temperature` = format_metric(
     safe_mean(streams$temperature_celsius), " C", 1
   ),
   `Maximum temperature` = format_metric(
@@ -187,7 +187,7 @@ if (nrow(selected_efforts) == 0L) {
 ```{r}
 #| results: asis
 if (nrow(selected_efforts) > 0L) {
-  cat("## Interval summary\n\nHeart rate (bpm): average, start, end, maximum and change.\n\n")
+  cat("## Interval summary\n\nHeart rate (bpm): mean, start, end, maximum and change.\n\n")
   print(compact_table(format_coaching_effort_summary_table(selected_efforts)))
 
   recovery_table <- format_recovery_summary_table(recovery_intervals)
@@ -468,8 +468,8 @@ fuelling products do not yet exist.
 
 - Activity summaries and streams: `cycling_platform_silver`.
 - Lap summaries and effort boundaries: `cycling_platform_silver.activity_laps`.
-- HR (bpm): work averages use lap summaries; recovery averages weight valid
-  lap averages by moving time. Recovery boundaries span the first to last
+- HR (bpm): work means use lap summaries; recovery means weight valid
+  lap means by moving time. Recovery boundaries span the first to last
   intervening lap. Report-only start and end HR use the median of positive,
   finite full-resolution Silver readings in the first and last five elapsed
   seconds, including the start and excluding the end. Each window needs at

@@ -457,7 +457,7 @@ Row
 
 ```{r}
 # Review after the calendar-year rollover; re-enable only after a size check.
-historical_activity_map_enabled <- FALSE
+historical_activity_map_enabled <- TRUE
 if (historical_activity_map_enabled) {
   draw_map(ytd_streams)
 } else {
