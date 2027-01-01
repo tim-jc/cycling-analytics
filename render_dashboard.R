@@ -496,18 +496,10 @@ get_latest_ride_summary <- function(activities) {
   )
 }
 
-get_dashboard_next_refresh_text <- function() {
-  supplied_text <- Sys.getenv("CYCLING_ANALYTICS_NEXT_REFRESH_TEXT", "")
-  if (nzchar(supplied_text)) {
-    return(supplied_text)
-  }
-  "not scheduled"
-}
-
 build_dashboard_refresh_summary <- function(rendered_at = Sys.time()) {
   glue::glue(
     "Last refresh: {format(rendered_at, '%H:%M')}<br>",
-    "Next refresh: {get_dashboard_next_refresh_text()}"
+    "Updates follow successful Platform cycling publication."
   )
 }
 
@@ -518,15 +510,13 @@ build_notification_context <- function(render_env, rendered_at) {
   ytd_tons <- get_ytd_values("tons", ytd_stats)[["ytd"]]
   ytd_hours <- get_ytd_values("time_hr", ytd_stats)[["ytd"]]
 
-  next_run_text <- get_dashboard_next_refresh_text()
-
   paste(
     glue::glue("Rendered: {format(rendered_at, '%d %b %H:%M')}"),
     glue::glue(
       "YTD: {format_dashboard_number(ytd_distance)} mi | {format_dashboard_number(ytd_tons)} tons | {format_dashboard_number(ytd_hours)} hr"
     ),
     get_latest_ride_summary(render_env$activities),
-    glue::glue("Next refresh: {next_run_text}"),
+    "Updates follow successful Platform cycling publication.",
     sep = "\n"
   )
 }

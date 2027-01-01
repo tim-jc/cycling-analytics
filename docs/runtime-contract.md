@@ -50,7 +50,6 @@ R/renv can load it and override injected process values.
 | `CYCLING_ANALYTICS_TIMEZONE` | `Europe/London` | User/calendar timezone used by R |
 | `CYCLING_ANALYTICS_OUTPUT_DIR` | `output` | Root of the complete static-site artefact; absolute or relative to the repository root |
 | `CYCLING_ANALYTICS_RENDER_DIR` | R session temporary directory | R Markdown intermediate files |
-| `CYCLING_ANALYTICS_NEXT_REFRESH_TEXT` | `not scheduled` | Infrastructure-supplied display text for the next production refresh |
 | `ANNUAL_DISTANCE_GOAL_MI` | Previous-year total | Positive annual mileage goal |
 | `RSTUDIO_PANDOC` | Auto-discovered | Explicit local Pandoc location when needed |
 
@@ -277,11 +276,10 @@ errors still fail the render normally.
 ## Scheduling and locking
 
 Scheduling, concurrency control and production locking are infrastructure
-responsibilities. On `cycling-prod`, infrastructure passes
-`CYCLING_ANALYTICS_NEXT_REFRESH_TEXT` as presentation context. The application
-uses that value unchanged in both the dashboard Summary and notification
-context without deriving or parsing the production schedule. A missing or
-empty value is reported as `not scheduled`.
+responsibilities. On `cycling-prod`, the scheduled Platform routine invokes
+Analytics after verified cycling publication, including the recognised case
+where Google Health fails but cycling data is ready. The Summary and success
+notification retain the refresh time and state: “Updates follow successful Platform cycling publication.”
 
 The notification context's `Latest ride:` line is an operational freshness
 heartbeat. It uses the chronologically latest cycling activity without the

@@ -158,39 +158,52 @@ run_test("non-self-contained render preserves its dependency tree", {
   expect_true(length(validation$dependency_references) > 0L)
 })
 
-run_test("suspended Historical Activity map renders a notice without loading routes", {
+run_test("Historical Activity switch renders a notice, empty map or routes", {
   source <- readLines("dashboards/index.Rmd", warn = FALSE)
   start <- which(grepl("^historical_activity_map_enabled <-", source))
   expect_equal(length(start), 1L)
   end <- min(which(seq_along(source) > start & source == "```"))
-  fixture <- withr::local_tempdir()
-  input <- file.path(fixture, "fixture.Rmd")
-  site <- file.path(fixture, "site")
-  dir.create(site)
-  writeLines(c(
-    "---", 'title: "Map suspension fixture"', "output:",
-    "  flexdashboard::flex_dashboard:", "    self_contained: false",
-    "---", "", "Summary", "=======", "", "### Other analytics", "",
-    "```{r}", "plotly::plot_ly(x = 1:2, y = 1:2)", "```",
-    "", "Map", "===", "", "### Historical Activity", "", "```{r}",
-    source[start:(end - 1L)], "```"
-  ), input)
-  env <- new.env(parent = globalenv())
-  env$draw_map <- function(...) stop("Historical map should not render")
-  render_dashboard_site(input, site, fixture, env, quiet = TRUE)
-  validate_static_site(site)
-  html <- paste(readLines(file.path(site, "index.html"), warn = FALSE), collapse = "\n")
-  expect_true(grepl(
-    "The historical activity map is temporarily unavailable. All other cycling analytics remain available.",
-    html, fixed = TRUE
-  ))
-  expect_true(!grepl("addPolylines", html, fixed = TRUE))
-  expect_true(!grepl("leaflet-binding", html, fixed = TRUE))
-  expect_true(grepl("plotly-binding", html, fixed = TRUE))
-  sizes <- file.size(list.files(site, recursive = TRUE, full.names = TRUE))
-  expect_true(all(sizes < 25 * 1024^2))
-  cat(sprintf("Map suspension fixture: index.html=%d bytes; largest file=%d bytes; files=%d\n",
-              file.size(file.path(site, "index.html")), max(sizes), length(sizes)))
+  expect_equal(source[start], "historical_activity_map_enabled <- TRUE")
+  withr::local_envvar(CARTO_BASEMAP_API_KEY = "test-carto-key",
+                      CYCLING_ANALYTICS_MAPTILER_KEY = NA_character_)
+  for (mode in c("disabled", "empty", "populated")) {
+    enabled <- mode != "disabled"
+    chunk <- source[start:(end - 1L)]
+    if (!enabled) chunk[1] <- "historical_activity_map_enabled <- FALSE"
+    fixture <- withr::local_tempdir()
+    input <- file.path(fixture, "fixture.Rmd")
+    site <- file.path(fixture, "site")
+    dir.create(site)
+    writeLines(c(
+      "---", 'title: "Historical Activity fixture"', "output:",
+      "  flexdashboard::flex_dashboard:", "    self_contained: false",
+      "---", "", "Summary", "=======", "", "### Other analytics", "",
+      "```{r}", "plotly::plot_ly(x = 1:2, y = 1:2)", "```",
+      "", "Map", "===", "", "### Historical Activity", "", "```{r}",
+      chunk, "```"
+    ), input)
+    env <- new.env(parent = globalenv())
+    env$ytd_streams <- tibble(activity_id = "1", sport_type = "Ride",
+                              stream_order = 1:2, latitude = c(51, 52),
+                              longitude = c(-1, -2))
+    if (mode == "empty") env$ytd_streams <- env$ytd_streams[0, ]
+    if (!enabled) env$draw_map <- function(...) stop("Historical map should not render")
+    render_dashboard_site(input, site, fixture, env, quiet = TRUE)
+    validate_static_site(site)
+    html <- paste(readLines(file.path(site, "index.html"), warn = FALSE), collapse = "\n")
+    expect_equal(grepl(
+      "The historical activity map is temporarily unavailable. All other cycling analytics remain available.",
+      html, fixed = TRUE
+    ), !enabled)
+    expect_equal(grepl("addPolylines", html, fixed = TRUE), mode == "populated")
+    expect_equal(grepl("leaflet-binding", html, fixed = TRUE), enabled)
+    expect_equal(grepl("rastertiles/dark_all", html, fixed = TRUE), enabled)
+    expect_true(grepl("plotly-binding", html, fixed = TRUE))
+    sizes <- file.size(list.files(site, recursive = TRUE, full.names = TRUE))
+    expect_true(all(sizes < 25 * 1024^2))
+    cat(sprintf("Map fixture (%s): index.html=%d bytes; largest file=%d bytes; files=%d\n",
+                mode, file.size(file.path(site, "index.html")), max(sizes), length(sizes)))
+  }
 })
 
 run_test("incomplete static-site dependencies are rejected", {
@@ -1271,39 +1284,21 @@ notification_render_env <- new.env(parent = emptyenv())
 notification_render_env$ytd_stats <- build_ytd_stats(activities, reference_date)
 notification_render_env$activities <- activities
 
-notification_next_line <- function(supplied_text) {
-  withr::local_envvar(c(
-    CYCLING_ANALYTICS_NEXT_REFRESH_TEXT = supplied_text
-  ))
-
-  context <- build_notification_context(
-    notification_render_env,
-    as.POSIXct("2026-07-26 12:00:00", tz = "Europe/London")
-  )
-  grep("^Next refresh:", strsplit(context, "\n")[[1]], value = TRUE)[[1]]
-}
-
-run_test("render notification displays infrastructure 20:30 value", {
-  expect_equal(notification_next_line("20:30"), "Next refresh: 20:30")
-})
-
-run_test("render notification displays infrastructure 02:30 value", {
-  expect_equal(notification_next_line("02:30"), "Next refresh: 02:30")
-})
-
-run_test("render notification displays infrastructure unscheduled value", {
-  expect_equal(
-    notification_next_line("not scheduled"),
-    "Next refresh: not scheduled"
-  )
-})
-
-run_test("render notification does not derive a missing production value", {
-  expect_equal(notification_next_line(NA), "Next refresh: not scheduled")
-})
-
-run_test("render notification treats an empty production value as unscheduled", {
-  expect_equal(notification_next_line(""), "Next refresh: not scheduled")
+run_test("refresh wording ignores legacy predictions in both outputs", {
+  for (legacy in c(NA_character_, "", "after 20:00 cycling publication")) {
+    withr::local_envvar(CYCLING_ANALYTICS_NEXT_REFRESH_TEXT = legacy)
+    at <- as.POSIXct("2026-07-26 12:34:00", tz = "Europe/London")
+    statement <- "Updates follow successful Platform cycling publication."
+    expect_equal(as.character(build_dashboard_refresh_summary(at)),
+                 paste0("Last refresh: 12:34<br>", statement))
+    context <- build_notification_context(notification_render_env, at)
+    lines <- strsplit(context, "\n")[[1]]
+    expect_equal(lines[1], "Rendered: 26 Jul 12:34")
+    expect_true(startsWith(lines[2], "YTD: "))
+    expect_true(startsWith(lines[3], "Latest ride: "))
+    expect_equal(lines[4], statement)
+    expect_equal(length(lines), 4L)
+  }
 })
 
 run_test("obsolete local publish mode is rejected before rendering", {
@@ -1312,51 +1307,6 @@ run_test("obsolete local publish mode is rejected before rendering", {
   expect_error(
     get_application_config(project_root),
     "must be one of: render"
-  )
-})
-
-dashboard_refresh_summary <- function(supplied_next_refresh = NA_character_) {
-  withr::local_envvar(c(
-    CYCLING_ANALYTICS_NEXT_REFRESH_TEXT = supplied_next_refresh
-  ))
-
-  as.character(build_dashboard_refresh_summary(
-    as.POSIXct("2026-08-31 12:34:00", tz = "Europe/London")
-  ))
-}
-
-run_test("dashboard summary displays infrastructure 20:30 value", {
-  expect_equal(
-    dashboard_refresh_summary("20:30"),
-    "Last refresh: 12:34<br>Next refresh: 20:30"
-  )
-})
-
-run_test("dashboard summary displays infrastructure 02:30 value", {
-  expect_equal(
-    dashboard_refresh_summary("02:30"),
-    "Last refresh: 12:34<br>Next refresh: 02:30"
-  )
-})
-
-run_test("dashboard summary displays infrastructure unscheduled value", {
-  expect_equal(
-    dashboard_refresh_summary("not scheduled"),
-    "Last refresh: 12:34<br>Next refresh: not scheduled"
-  )
-})
-
-run_test("dashboard summary defaults a missing production value", {
-  expect_equal(
-    dashboard_refresh_summary(NA_character_),
-    "Last refresh: 12:34<br>Next refresh: not scheduled"
-  )
-})
-
-run_test("dashboard summary defaults an empty production value", {
-  expect_equal(
-    dashboard_refresh_summary(""),
-    "Last refresh: 12:34<br>Next refresh: not scheduled"
   )
 })
 

@@ -1,6 +1,6 @@
 # Cycling Analytics Roadmap
 
-**Last reviewed:** 2026-11-26
+**Last reviewed:** 2027-01-01
 
 **Operational state:** Slice 2K deployed and published on 26 November 2026,
 as confirmed by the owner. Activity Inspector remains local-only.
@@ -140,13 +140,13 @@ hostnames. The issue is not yet verified as resolved in production.
   194,496 bytes over the Pages limit. Phase A attributed 82.1% of the current
   HTML to the historical map. The owner approved suspending that widget
   rather than prototyping geometry externalisation, which remains deferred.
-  The Map tab and geographic summary cards remain; the historical widget is
-  not generated. Publication recovery has not been independently accepted.
-  Review on or after 1 January 2027: the historical map uses the current
-  calendar year and should begin with less geometry, but verify a fresh
-  artefact and every publishable file before reinstatement. To trial
-  reinstatement, set `historical_activity_map_enabled <- TRUE` in the Map
-  chunk of `dashboards/index.Rmd`; there is no automatic switch. Explorer is
+  The suspension retained the Map tab and geographic summary cards.
+  On 1 January 2027 the owner deliberately re-enabled the historical widget
+  after the calendar-year rollover, rendered the dashboard and independently
+  accepted the empty 2027 map. The temporary suspension is closed. The
+  manual switch in `dashboards/index.Rmd` remains available; this records
+  owner acceptance of the render, not a new production publication claim.
+  Explorer is
   expected to assume much of this geographic exploration role longer term.
   A per-file publication preflight and early size warning remain separate
   cycling-infrastructure work.
