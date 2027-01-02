@@ -158,6 +158,43 @@ run_test("non-self-contained render preserves its dependency tree", {
   expect_true(length(validation$dependency_references) > 0L)
 })
 
+run_test("Historical Activity highlights only the newest mapped ride above overlaps", {
+  withr::local_envvar(CARTO_BASEMAP_API_KEY = "test-carto-key",
+                      CYCLING_ANALYTICS_MAPTILER_KEY = NA_character_)
+  activities <- tibble(
+    activity_id = c(40, 10, 20, 30, 50),
+    start_datetime_local = as.POSIXct("2027-01-01") + c(0, 60, 60, 90, 120)
+  )
+  streams <- tibble(
+    activity_id = rep(activities$activity_id, each = 2),
+    sport_type = rep(c("Ride", "Ride", "Ride", "Ride", "VirtualRide"), each = 2),
+    stream_order = rep(1:2, 5),
+    latitude = c(51, 52, 51, 52, 52, 51, NA, NA, 51, 52),
+    longitude = c(-1, -2, -1, -2, -2, -1, NA, NA, -1, -2)
+  )
+  lines <- function(map) Filter(function(call) call$method == "addPolylines", map$x$calls)
+  colours <- function(map) vapply(lines(map), function(call) call$args[[4]]$color, character(1))
+  expect_equal(length(lines(draw_map(streams[0, ], activities))), 0L)
+  single <- draw_map(filter(streams, activity_id == 40), activities)
+  expect_equal(colours(single), "#D18B58")
+  expect_equal(lines(single)[[1]]$args[[4]]$weight, 4.5)
+  expect_equal(lines(single)[[1]]$args[[4]]$opacity, 1)
+  rides <- filter(streams, activity_id != 30)
+  map <- draw_map(rides, activities)
+  expect_equal(colours(map), c("#B1C2CB", "#B1C2CB", "#D18B58"))
+  geometry <- function(map, i) lines(map)[[i]]$args[[1]]
+  expect_equal(geometry(map, 3), geometry(draw_map(filter(rides, activity_id == 20)), 1))
+  expect_equal(map$x$limits, draw_map(rides)$x$limits)
+  expect_equal(lines(map), lines(draw_map(rides[10:1, ], activities[5:1, ])))
+  expect_equal(tail(colours(draw_map(streams, activities)), 1), "#D18B58")
+  expect_equal(tail(lines(draw_map(streams, activities)), 1), tail(lines(map), 1))
+  activities$start_datetime_local[1] <- as.POSIXct("2027-01-02")
+  newer <- draw_map(rides, activities)
+  expect_equal(colours(newer), c("#B1C2CB", "#B1C2CB", "#D18B58"))
+  expect_equal(geometry(newer, 2), geometry(map, 3))
+  expect_equal(geometry(newer, 3), geometry(single, 1))
+})
+
 run_test("Historical Activity switch renders a notice, empty map or routes", {
   source <- readLines("dashboards/index.Rmd", warn = FALSE)
   start <- which(grepl("^historical_activity_map_enabled <-", source))
@@ -183,6 +220,7 @@ run_test("Historical Activity switch renders a notice, empty map or routes", {
       chunk, "```"
     ), input)
     env <- new.env(parent = globalenv())
+    env$activities <- tibble(activity_id = "1", start_datetime_local = as.POSIXct("2027-01-01"))
     env$ytd_streams <- tibble(activity_id = "1", sport_type = "Ride",
                               stream_order = 1:2, latitude = c(51, 52),
                               longitude = c(-1, -2))
@@ -196,6 +234,7 @@ run_test("Historical Activity switch renders a notice, empty map or routes", {
       html, fixed = TRUE
     ), !enabled)
     expect_equal(grepl("addPolylines", html, fixed = TRUE), mode == "populated")
+    expect_equal(grepl(TBR_LATEST_ROUTE_COLOR, html, fixed = TRUE), mode == "populated")
     expect_equal(grepl("leaflet-binding", html, fixed = TRUE), enabled)
     expect_equal(grepl("rastertiles/dark_all", html, fixed = TRUE), enabled)
     expect_true(grepl("plotly-binding", html, fixed = TRUE))

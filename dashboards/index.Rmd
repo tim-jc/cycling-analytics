@@ -459,7 +459,7 @@ Row
 # Review after the calendar-year rollover; re-enable only after a size check.
 historical_activity_map_enabled <- TRUE
 if (historical_activity_map_enabled) {
-  draw_map(ytd_streams)
+  draw_map(ytd_streams, activities)
 } else {
   htmltools::div(
     class = "latest-ride-notice",

@@ -1743,7 +1743,9 @@ add_track <- function(
   leaflet_obj,
   position_tbl,
   lat_lng_names = c("latitude", "longitude"),
-  track_colour = HISTORICAL_ROUTE_COLOR
+  track_colour = HISTORICAL_ROUTE_COLOR,
+  track_weight = HISTORICAL_ROUTE_WEIGHT,
+  track_opacity = HISTORICAL_ROUTE_OPACITY
 ) {
   latitude <- position_tbl[[lat_lng_names[1]]]
   longitude <- position_tbl[[lat_lng_names[2]]]
@@ -1752,15 +1754,15 @@ add_track <- function(
     map = leaflet_obj,
     lat = latitude,
     lng = longitude,
-    opacity = HISTORICAL_ROUTE_OPACITY,
-    weight = HISTORICAL_ROUTE_WEIGHT,
+    opacity = track_opacity,
+    weight = track_weight,
     color = track_colour
   )
 
   return(leaflet_obj)
 }
 
-draw_map <- function(streams_tbl) {
+draw_map <- function(streams_tbl, activities = NULL) {
   if ("sport_type" %in% names(streams_tbl)) {
     streams_tbl <- streams_tbl |>
       filter(sport_type == "Ride")
@@ -1778,12 +1780,33 @@ draw_map <- function(streams_tbl) {
     add_dashboard_dark_basemap()
   tracks <- split(streams_tbl, streams_tbl$activity_id)
 
-  map <-
-    tracks |>
-    reduce(
-      \(map, track) map |> add_track(track),
-      .init = map
+  # Rank only drawable tracks, not the significant ride on the Latest Ride tab.
+  drawable <- vapply(tracks, function(track) {
+    sum(is.finite(track$latitude) & is.finite(track$longitude)) >= 2L
+  }, logical(1))
+  latest <- character()
+  if (!is.null(activities) && any(drawable)) {
+    latest <- activities |>
+      filter(as.character(activity_id) %in% names(tracks)[drawable],
+             !is.na(start_datetime_local)) |>
+      arrange(desc(start_datetime_local), desc(activity_id)) |>
+      slice_head(n = 1L) |>
+      pull(activity_id) |>
+      as.character()
+  }
+
+  # Add the winning polyline once, last, so it stays above overlapping routes.
+  for (id in setdiff(names(tracks), latest)) {
+    map <- add_track(map, tracks[[id]])
+  }
+  if (length(latest)) {
+    map <- add_track(
+      map, tracks[[latest]],
+      track_colour = TBR_LATEST_ROUTE_COLOR,
+      track_weight = TBR_LATEST_ROUTE_WEIGHT,
+      track_opacity = TBR_LATEST_ROUTE_OPACITY
     )
+  }
 
   return(map)
 }
